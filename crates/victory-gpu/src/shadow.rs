@@ -1310,18 +1310,25 @@ fn snapshots_kept() -> usize {
     *MOST.get_or_init(|| std::env::var("VICTORY_SNAPSHOT_POOL").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(1024))
 }
 
-/// Returns a snapshot buffer to the pool: at most [`snapshots_kept`] kept,
-/// the largest, and of those the largest one and the next ones up to `KEPT`
-/// bytes in all.
+/// An explicit idle snapshot budget also applies to the largest buffer.
+/// By default the largest is retained even when it exceeds 512 MiB.
 fn give_back(v: Vec<u8>) {
-    const KEPT: usize = 512 << 20;
+    static LIMIT: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    let limit = *LIMIT.get_or_init(|| {
+        std::env::var("VICTORY_SNAPSHOT_POOL_MB").ok()?.trim().parse::<usize>().ok()
+            .map(|mb| mb.saturating_mul(1 << 20))
+    });
+    if limit.is_some_and(|bytes| bytes == 0 || v.capacity() > bytes) {
+        return;
+    }
+    let budget = limit.unwrap_or(512 << 20);
     let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
     pool.push(v);
     pool.sort_by_key(|v| std::cmp::Reverse(v.capacity()));
     let (mut kept, mut total) = (0, 0usize);
     for v in pool.iter().take(snapshots_kept()) {
         total = total.saturating_add(v.capacity());
-        if kept > 0 && total > KEPT {
+        if kept > 0 && total > budget {
             break;
         }
         kept += 1;

@@ -102,6 +102,30 @@ The launcher requests light device removal diagnostics (DRED) by default with
 built with that feature, request DRED with
 `-Build release -More @{VICTORY_D3D12_DRED='light'}`.
 
+### RTX 4050 laptop with 6 GB of VRAM and 16 GB of RAM
+
+From PowerShell in this fork, run the following with the executable from your
+own Xbox Series game files. The launch window reports the selected adapter
+and console. The game window's title bar shows FPS.
+
+```powershell
+.\scripts\play.ps1 -Laptop4050 -Exe 'D:\Games\GTAVI\game_scarlett_master.exe'
+```
+
+This experimental profile selects the RTX 4050, requests 1280×720 output in
+Series S mode, and enables the fork's keyboard and mouse controls. Ray tracing
+is off by default. The runtime throttles texture uploads when Windows reports
+memory pressure. The profile budgets 256 MiB for GPU buffer copies (writable
+copies can also need a second buffer) and 192 MiB for idle CPU snapshots.
+These budgets cover just those two caches.
+
+The measurements above used more RAM and VRAM than this laptop has, and the
+RTX 4050's in-game frame rate is unmeasured. If a run ends early,
+check the title's subfolder under `%LOCALAPPDATA%\victory\data` for
+`crashes.log`. Windows error 1455 means
+the system ran out of commit. Check Task Manager → Performance → Memory →
+Committed and the Windows paging file setting.
+
 `scripts\play.ps1 -Safe` leaves out the newest, faster ways; try it first when
 something is wrong. `-RayTracing` turns the title's ray-traced indirect light on.
 
